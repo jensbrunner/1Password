@@ -51708,7 +51708,7 @@ sr(D, {
   base32ToBytes: () => kX,
   base64ToBase64url: () => fK,
   base64byteLength: () => uX,
-  base64urlToBytes: () => lj,
+  base64urlToBytes: () => expand,
   batchChain: () => xo,
   batchPromiseAll: () => fN,
   bitsAsClientUuid: () => TPA,
@@ -51834,7 +51834,7 @@ sr(D, {
   setDebugMode: () => q1j,
   setPassphraseWordList: () => wN,
   shouldReportForPrivateVaults: () => kW,
-  str2ab: () => Uj,
+  str2ab: () => text2bytes_,
   stringify: () => qSj,
   totp: () => BW,
   unsafeDecodeAs: () => jSj,
@@ -52214,7 +52214,7 @@ var gl = W(Li()),
       return A.decode.bind(A);
     }
   },
-  h1j = () => {
+  text2bytes = () => {
     if (typeof TextEncoder > "u")
       return (A) =>
         new Uint8Array(gl.codec.bytes.fromBits(gl.codec.utf8String.toBits(A)));
@@ -52224,8 +52224,8 @@ var gl = W(Li()),
     }
   },
   Ko = g1j(),
-  Uj = h1j(),
-  Et = (A) => Uj(JSON.stringify(A)),
+  text2bytes_ = text2bytes(),
+  Et = (somejson) => text2bytes_(JSON.stringify(somejson)),
   dX = (A, j) => {
     if (
       !Number.isInteger(A) ||
@@ -52266,7 +52266,7 @@ var gl = W(Li()),
   kX = (A) =>
     new Uint8Array(gl.codec.bytes.fromBits(gl.codec.base32.toBits(A))),
   HI = (A) => gl.codec.base32.fromBits(Pa(A), !0),
-  lj = (A) => (
+  expand = (A) => (
     (A = fK(A)),
     new Uint8Array(gl.codec.bytes.fromBits(gl.codec.base64url.toBits(A)))
   ),
@@ -52362,7 +52362,7 @@ var GA = (A, j) =>
         return Ne.failure(A, j, ni(e));
       }
     },
-    Uj,
+    text2bytes_,
   ),
   y6 = new Ne.Type(
     "json",
@@ -52387,7 +52387,7 @@ var GA = (A, j) =>
       let e = Ne.string.validate(A, j);
       if ((0, mb.isLeft)(e)) return e;
       try {
-        return Ne.success(lj(e.right));
+        return Ne.success(expand(e.right));
       } catch (t) {
         return Ne.failure(A, j, ni(t));
       }
@@ -57101,7 +57101,7 @@ var bPA = W(rx()),
 var wPA = u`web-api/util/crypto.ts`,
   Vs = (A, j, e) => {
     if (!A) return A;
-    let t = lj(A);
+    let t = expand(A);
     if (!t || t.length === 0) return A;
     if (t.length > j) throw new Error("JWK number is longer than expected");
     if (e === "pad") {
@@ -57171,7 +57171,7 @@ var wPA = u`web-api/util/crypto.ts`,
   yPj = async (A) =>
     Promise.resolve().then(async () =>
       ot
-        .digest({ name: "SHA-1" }, Uj(A))
+        .digest({ name: "SHA-1" }, text2bytes_(A))
         .then((j) => vi(new Uint8Array(j)).toUpperCase()),
     ),
   NJ = (A) => ij(Ba(A / 8)),
@@ -58979,7 +58979,7 @@ var Cb = "mp",
     };
     static fromJwk = async (j) => {
       await this.inspectJwk(j);
-      let e = lj(j.k);
+      let e = expand(j.k);
       return this.fromRawBytes(e, j.kid);
     };
   },
@@ -59008,8 +59008,8 @@ var iSA = "b5+jwk+json",
       if (j.iv === void 0 || j.iv.length < 12)
         throw new Error("Invalid JweB: bad iv length");
       if (j.data.length < 32) throw new Error("Invalid JweB: bad data length");
-      let t = lj(j.data),
-        r = lj(j.iv),
+      let t = expand(j.data),
+        r = expand(j.iv),
         a = mx.new({ data: t, iv: r });
       if (e) {
         if (this.kid !== Cb)
@@ -59043,11 +59043,11 @@ var iSA = "b5+jwk+json",
     exportCryptoKey = async () => this.encryptionKey.exportCryptoKey();
     exportRawBytes = async () => this.encryptionKey.exportRawBytes();
   };
-var sc = async (A, j, e, t, r) => {
+var HKDF = async (hash, j, info, salt, length) => {
   let a = await ot.importKey("raw", j, { name: "HKDF" }, !1, ["deriveBits"]),
-    n = { name: "HKDF", hash: A, info: e, salt: t },
-    o = await ot.deriveBits(n, a, r * 8);
-  return new Uint8Array(o);
+    n = { name: "HKDF", hash: hash, info: info, salt: salt },
+    output = await ot.deriveBits(n, a, length * 8);
+  return new Uint8Array(output);
 };
 var ra;
 (function (A) {
@@ -59061,20 +59061,20 @@ var lSA = 1e5,
   sSA = 1e4,
   ON = 65e4,
   cSA = 128,
-  $_j = async (A, j, e, t, r) => {
+  _PBKDF2 = async (A, j, e, t, r) => {
     if (t < sSA)
       throw new Error(
         `PBKDF2 cannot operate with fewer than ${sSA} interations, ${t} was supplied.`,
       );
-    let a = Uj(j),
+    let a = text2bytes_(j),
       n = await ot.importKey("raw", a, { name: "PBKDF2" }, !1, ["deriveBits"]),
       o = { name: "PBKDF2", salt: e, iterations: t, hash: { name: A } },
       i = await ot.deriveBits(o, n, r * 8);
     return new Uint8Array(i);
   },
-  N8 = async (A, j, e, t) => {
+  PBKDF2 = async (A, j, e, t) => {
     let r = w_j(A);
-    return $_j(r.alg, j, e, t, r.length);
+    return _PBKDF2(r.alg, j, e, t, r.length);
   },
   hW = "PBES2-HS256";
 var PN = "PBES2g-HS256";
@@ -59125,18 +59125,18 @@ var TN = hk.readonly(
       return new A(await os.fromJwk(j), _N());
     };
     static deriveKdfBytes = async (j, e) => {
-      let { email: t, password: r } = e,
-        { alg: a, iterations: n, salt: o } = j,
-        i = t.trim().toLowerCase(),
-        s = O_j(r);
-      if (a.startsWith("PBES2-")) {
-        let l = await I_j(r);
-        return N8(a, `${i}:${l}`, lj(o), n);
-      } else if (a.startsWith("PBES2g-")) {
-        let l = Uj(i),
-          c = Uj(a),
-          k = await sc(ra.Sha256, lj(o), c, l, 32);
-        return N8(a, s, k, n);
+      let { email: email, password: pw } = e,
+        { alg: alg, iterations: count, salt: salt } = j,
+        email_ = email.trim().toLowerCase(),
+        s = O_j(pw);
+      if (alg.startsWith("PBES2-")) {
+        let pw_ = await _normalize(pw);
+        return PBKDF2(alg, `${email_}:${pw_}`, expand(salt), count);
+      } else if (alg.startsWith("PBES2g-")) {
+        let emailbytes = text2bytes_(email_),
+          infobytes = text2bytes_(alg),
+          keybytes = await HKDF(ra.Sha256, expand(salt), infobytes, emailbytes, 32);
+        return PBKDF2(alg, s, keybytes, count);
       } else throw new Error("Unknown derivation alg");
     };
     static derive = async (j, e) => {
@@ -59156,10 +59156,10 @@ var TN = hk.readonly(
     __crypto_internal = {
       deriveConfirmationKey: async () => {
         let j = new Uint8Array();
-        return sc(
+        return HKDF(
           ra.Sha256,
           await this.key.exportRawBytes(),
-          Uj("confirmationsigner"),
+          text2bytes_("confirmationsigner"),
           j,
           32,
         );
@@ -59181,9 +59181,9 @@ var TN = hk.readonly(
     };
   },
   _N = () => ({ alg: SN, iterations: ON, enc: Db, salt: NJ(cSA) }),
-  I_j = async (A) => {
+  _normalize = async (A) => {
     if (A.length === 0) return "";
-    let j = await hd(Uj(A), ra.Sha256);
+    let j = await hd(text2bytes_(A), ra.Sha256);
     return ij(j).replace(/=+$/, "");
   },
   O_j = (A) => (A ? A.trim().normalize("NFKD") : "");
@@ -59283,7 +59283,7 @@ var lc = class A {
         ]),
         o = this.littleA.add(n.multiply(this.x)),
         i = r.subtract(e.modPow(this.x, t).multiply(a)),
-        s = Uj(NN(i.modPow(o, t))),
+        s = text2bytes_(NN(i.modPow(o, t))),
         l = await hd(s, ra.Sha256);
       return qW.__crypto_internal.new(
         l,
@@ -59353,7 +59353,7 @@ var lc = class A {
     let { g: n, N: o } = A,
       [i, s] = await Promise.all([hd(Mb(o), ra.Sha256), hd(Mb(n), ra.Sha256)]),
       l = D_j(i, s),
-      c = await hd(Uj(j), ra.Sha256);
+      c = await hd(text2bytes_(j), ra.Sha256);
     return hd(yi([l, c, e, Mb(t), Mb(r), a]), ra.Sha256);
   },
   D_j = (A, j) => {
@@ -59447,7 +59447,7 @@ var kSA = fh.readonly(
     static unsafeIfInputNotTrustworthyDeserialize = async (j) => {
       let e = uj(j, jt.pipe(kSA)).unwrap();
       return A.new({
-        srpx: await cc.fromRawBytes(lj(e.srpx)),
+        srpx: await cc.fromRawBytes(expand(e.srpx)),
         auk: await ka.fromJwkWithRandomKdfInfoSsoOnly(e.auk),
       });
     };
@@ -59524,7 +59524,7 @@ var M_j = {
     static fromJwk = async (j) => {
       if (j.alg !== Su.OAEP && j.alg !== Su.OAEP_256)
         throw new Error(`Unexpected algorithm "${j.alg}"`);
-      return A.fromComponents(j.kid, j.alg, { e: lj(j.e), n: lj(j.n) });
+      return A.fromComponents(j.kid, j.alg, { e: expand(j.e), n: expand(j.n) });
     };
     exportJwk = async () => {
       let j = await ot.exportKey("jwk", this.key);
@@ -59551,7 +59551,7 @@ var M_j = {
         throw new Error(
           `Unexpected algorithm "${j.enc}", expected: "${this.alg}"`,
         );
-      let e = lj(j.data);
+      let e = expand(j.data);
       if (e.length === 0) throw new Error("Invalid ciphertext, zero length");
       return this.decryptRaw(e);
     };
@@ -59580,14 +59580,14 @@ var M_j = {
       if (j.alg !== Su.OAEP && j.alg !== Su.OAEP_256)
         throw new Error("Unexpected algorithm");
       return A.fromComponents(j.kid, j.alg, {
-        e: lj(j.e),
-        n: lj(j.n),
-        d: lj(j.d),
-        dp: lj(j.dp),
-        dq: lj(j.dq),
-        p: lj(j.p),
-        q: lj(j.q),
-        qi: lj(j.qi),
+        e: expand(j.e),
+        n: expand(j.n),
+        d: expand(j.d),
+        dp: expand(j.dp),
+        dq: expand(j.dq),
+        p: expand(j.p),
+        q: expand(j.q),
+        qi: expand(j.qi),
       });
     };
     exportJwk = async () => {
@@ -59596,7 +59596,7 @@ var M_j = {
     };
     publicKey = async () => {
       let { e: j, n: e } = await this.exportJwk();
-      return H8.fromComponents(this.kid, this.alg, { e: lj(j), n: lj(e) });
+      return H8.fromComponents(this.kid, this.alg, { e: expand(j), n: expand(e) });
     };
     static generate = async (j = Su.OAEP) => {
       if (j !== Su.OAEP && j !== Su.OAEP_256)
@@ -59663,9 +59663,9 @@ var MN = (A, j) => dc.exact(dc.type(A), j),
         e = new DataView(j),
         t = 0;
       (e.setUint8(t, BSA), (t += 1));
-      let r = Uj(this.kid);
+      let r = text2bytes_(this.kid);
       t += gSA(e, t, r);
-      let a = Uj(this.purpose);
+      let a = text2bytes_(this.purpose);
       if (
         ((t += gSA(e, t, a)),
         (t += GSA(e, t, this.purposeVersion)),
@@ -59695,7 +59695,7 @@ var MN = (A, j) => dc.exact(dc.type(A), j),
     };
     toBase64Url = () => ij(this.toBytes());
     toJSON = this.toBase64Url;
-    static fromBase64Url = (j) => A.fromBytes(lj(j));
+    static fromBase64Url = (j) => A.fromBytes(expand(j));
   },
   GSA = (A, j, e) => {
     if (e > 65535 || e < 0) throw new Error("unsupported number");
@@ -59773,7 +59773,7 @@ var vSA = "1P_ENVELOPE_VAULT_REPORTING_ITEM_SNAPSHOT",
       if (j.purpose !== vSA) throw new Error("invalid purpose");
       if (j.purposeVersion !== fSA) throw new Error("invalid purpose version");
       let e = uj(j.content, jt.pipe(bSA)).unwrap();
-      return new A(j.kid, lj(e.encKey), lj(e.data), lj(e.additionalData));
+      return new A(j.kid, expand(e.encKey), expand(e.data), expand(e.additionalData));
     };
     static fromPieces = (j, e, t, r) => new A(j, e, t, r);
     toEnvelope = () => {
@@ -59875,7 +59875,7 @@ var ySA = "1P_MSP_LINK_AUTH_ENC_v",
       return ij(j);
     };
     static fromBase64Url = async (j) =>
-      this.__crypto_internal.importFromVersionPrefixedBytes(lj(j));
+      this.__crypto_internal.importFromVersionPrefixedBytes(expand(j));
     sign = async (j) => {
       let e = await ot.sign("HMAC", this.rawKey, await ISA(j));
       return ZE.fromParts({
@@ -59917,13 +59917,13 @@ var ySA = "1P_MSP_LINK_AUTH_ENC_v",
     static fromOwnersGroupKeyset = async (j) => {
       if (j.symKey.jwk === void 0)
         throw new Error("Keyset symmetric key is not exportable");
-      let e = lj(j.symKey.jwk.k);
+      let e = expand(j.symKey.jwk.k);
       if (e.byteLength !== 32)
         throw new Error("Symmetric key length is not 32 bytes");
       let r = await (
         await AB.fromRawBytes(e)
       ).deriveAes256Key(
-        { hash: ra.Sha256, info: Uj(ySA + yh.V1), salt: new Uint8Array() },
+        { hash: ra.Sha256, info: text2bytes_(ySA + yh.V1), salt: new Uint8Array() },
         j.symKey.jwk.kid + ":" + ySA + yh.V1,
       );
       return new A(await os.fromAes256Key(r));
@@ -59956,7 +59956,7 @@ var Y_j = async (A) => ($A.supports.nativeAesGcm ? fW(A, "cek") : bW(A, "cek")),
     let t = await Y_j(A);
     return {
       ...(await Z_j({ key: t, plaintext: j, additionalData: e })),
-      cek: lj(t.jwk.k),
+      cek: expand(t.jwk.k),
     };
   },
   Z_j = async ({ key: A, plaintext: j, additionalData: e }) =>
@@ -60035,7 +60035,7 @@ var Y_j = async (A) => ($A.supports.nativeAesGcm ? fW(A, "cek") : bW(A, "cek")),
     return await $A.subtle.importKey("jwk", A, j, !0, ["encrypt", "decrypt"]);
   },
   TSA = async (A) => {
-    let j = lj(A.k);
+    let j = expand(A.k);
     return new jB.cipher.aes(Pa(j));
   },
   j4j = async (A) => ($A.supports.nativeAesGcm ? $W(A) : QN(A)),
@@ -60125,8 +60125,8 @@ var R8 = "b5+jwk+json",
       if (j.kid !== this.uuid) throw new Error("Key IDs do not match");
       if (!j.iv) throw new Error("Missing initialization vector");
       if (!this.key) throw new Error("Missing key");
-      let { ciphertext: e, tag: t } = $h(lj(j.data));
-      return await zN({ key: this.key, ciphertext: e, tag: t, iv: lj(j.iv) });
+      let { ciphertext: e, tag: t } = $h(expand(j.data));
+      return await zN({ key: this.key, ciphertext: e, tag: t, iv: expand(j.iv) });
     };
     encryptFile = async (j) => {
       if (!this.key) throw new Error("Missing key");
@@ -60143,7 +60143,7 @@ var R8 = "b5+jwk+json",
       if (!t) throw new Error("Missing initialization vector");
       if (!this.key) throw new Error("Missing key");
       let { ciphertext: r, tag: a } = $h(e);
-      return await zN({ key: this.key, ciphertext: r, tag: a, iv: lj(t) });
+      return await zN({ key: this.key, ciphertext: r, tag: a, iv: expand(t) });
     };
     decryptWithKeyset = async (j, e) =>
       p8(e.enc)
@@ -60214,12 +60214,12 @@ var KSA = "b5+jwk+json",
       if (j.kid !== this.uuid) throw new Error("Key IDs do not match.");
       if (!j.iv) throw new Error("Missing initialization vector");
       if (!this.cipher) throw new Error("Missing cipher");
-      let { ciphertext: e, tag: t } = $h(lj(j.data));
+      let { ciphertext: e, tag: t } = $h(expand(j.data));
       return await VN({
         cipher: this.cipher,
         ciphertext: e,
         tag: t,
-        iv: lj(j.iv),
+        iv: expand(j.iv),
       });
     };
     encryptFile = async (j) => {
@@ -60243,7 +60243,7 @@ var KSA = "b5+jwk+json",
         cipher: this.cipher,
         ciphertext: r,
         tag: a,
-        iv: lj(t),
+        iv: expand(t),
       });
     };
     decryptWithKey = async (j, e) => {
@@ -60263,9 +60263,9 @@ var NSA = "03h4kf8euth5ks9skel3lfis9s",
   a4j = "Obfuscation Does Not Provide Security But It Doesn't Hurt",
   CSA = JN.codec.hex.fromBits(JN.hash.sha1.hash(a4j)).slice(0, 32),
   z8 = async (A) => {
-    let j = Uj(CSA),
+    let j = text2bytes_(CSA),
       e = _t(wW);
-    return (await e.importRawKey(rr, j), e.encrypt(Uj(A)));
+    return (await e.importRawKey(rr, j), e.encrypt(text2bytes_(A)));
   },
   V8 = async (A) => {
     if (!A) return "";
@@ -60276,7 +60276,7 @@ var NSA = "03h4kf8euth5ks9skel3lfis9s",
     else throw new Error("Unrecognized key ID.");
     if (j.length !== 32) throw new Error("Missing or invalid obfuscation key.");
     let t = _t(e);
-    await t.importRawKey(rr, Uj(j));
+    await t.importRawKey(rr, text2bytes_(j));
     let r = await t.decrypt(A);
     return Ko(r);
   };
@@ -60310,7 +60310,7 @@ var n4j = "2",
     };
     static fromSerialized = async (j, e, t) => {
       let r = uj(j, y6.pipe(o4j)).unwrap(),
-        a = await A.fromRawBytes(lj(r.k), r.kid);
+        a = await A.fromRawBytes(expand(r.k), r.kid);
       if ((await a.computeContextSummary(e, t)) !== r.s)
         throw new Error("Bad summary value");
       return a;
@@ -60319,8 +60319,8 @@ var n4j = "2",
       let t = await this.hkdfKey.deriveCryptoKey(
           {
             hash: "SHA-384",
-            info: Uj("1P_DEVICE_KEY_CONTEXT_SUMMARY_KEY"),
-            salt: Uj(this.kid),
+            info: text2bytes_("1P_DEVICE_KEY_CONTEXT_SUMMARY_KEY"),
+            salt: text2bytes_(this.kid),
           },
           { name: "HMAC", hash: "SHA-384" },
           ["sign"],
@@ -60345,8 +60345,8 @@ var n4j = "2",
         await this.hkdfKey.deriveAes256Key(
           {
             hash: "SHA-384",
-            info: Uj(j.KEY_DOMAIN_SEPARATOR),
-            salt: Uj(this.kid),
+            info: text2bytes_(j.KEY_DOMAIN_SEPARATOR),
+            salt: text2bytes_(this.kid),
           },
           this.kid,
         ),
@@ -60354,12 +60354,12 @@ var n4j = "2",
     encrypt = async (j, e) =>
       (await this.deriveAes256JwebKey(j)).encryptJweB(
         await j.serialize(e),
-        Uj(j.AD_DOMAIN_SEPARATOR),
+        text2bytes_(j.AD_DOMAIN_SEPARATOR),
       );
     decrypt = async (j, e) => {
       let r = await (
         await this.deriveAes256JwebKey(j)
-      ).decryptJweB(e, Uj(j.AD_DOMAIN_SEPARATOR));
+      ).decryptJweB(e, text2bytes_(j.AD_DOMAIN_SEPARATOR));
       return j.deserialize(r);
     };
     encryptCredentialBundle = async (j) => this.encrypt(new WN(), j);
@@ -60548,10 +60548,10 @@ var OW = class {
       return A.fromInput(await V8(j));
     }
     combineWithBytes = async (j) => {
-      let e = Uj(this.rawKeyMaterial),
-        t = Uj(this.format.toString()),
-        r = Uj(this.id),
-        a = await sc(ra.Sha256, e, t, r, j.length),
+      let e = text2bytes_(this.rawKeyMaterial),
+        t = text2bytes_(this.format.toString()),
+        r = text2bytes_(this.id),
+        a = await HKDF(ra.Sha256, e, t, r, j.length),
         n = new Uint8Array(j.length);
       for (let [o, i] of j.entries()) {
         let s = a[o];
@@ -60582,16 +60582,16 @@ var LSA = "b5x_autofill_parent_key",
     }
     static fromAuk = async (j) => {
       let e = await j.exportJwk(),
-        t = Uj(LSA),
+        t = text2bytes_(LSA),
         r = new Uint8Array(0),
-        a = await sc(ra.Sha256, lj(e.k), t, r, 32);
+        a = await HKDF(ra.Sha256, expand(e.k), t, r, 32);
       return new A(a);
     };
     deriveSessionKey = async (j) => {
       let e = Math.floor(j / 1e3),
         t = dX(e - (e % 10), 8),
         r = new Uint8Array(0),
-        a = await sc(ra.Sha256, this.rawKey, t, r, 32);
+        a = await HKDF(ra.Sha256, this.rawKey, t, r, 32);
       return Q8.fromBytes(a);
     };
   },
@@ -60625,11 +60625,11 @@ var rat = uc.V1,
   Bx = "1PRK",
   PW = 52,
   VSA = PW + Bx.length,
-  l4j = Uj("1P_RECOVERY_KEY_UUID"),
+  l4j = text2bytes_("1P_RECOVERY_KEY_UUID"),
   c4j = "1P_RECOVERY_KEY_AUTH_",
   RSA = "1P_RECOVERY_KEY_ENC_",
-  USA = Uj("1P_RECOVERY_KEY_ENC_RECOVERABLE_MATERIAL_v1"),
-  zSA = Uj("1P_ENC_KEY_RECOVERY_KEY_AD_v1"),
+  USA = text2bytes_("1P_RECOVERY_KEY_ENC_RECOVERABLE_MATERIAL_v1"),
+  zSA = text2bytes_("1P_ENC_KEY_RECOVERY_KEY_AD_v1"),
   e5 = class A {
     _PHANTOM_TYPE_DOMAIN_SEPERATOR = "B5_CRYPTO_KEYS_InputRecoveryKey";
     toJSON = St;
@@ -60758,11 +60758,11 @@ var rat = uc.V1,
     };
     static deriveAuthKeyV1 = async (j) =>
       SW.fromBytes(
-        await j.hkdfOutput({ hash: ra.Sha256, info: Uj(c4j + uc.V1), len: 32 }),
+        await j.hkdfOutput({ hash: ra.Sha256, info: text2bytes_(c4j + uc.V1), len: 32 }),
       );
     static deriveEncKeyV1 = async (j, e) =>
       _W.fromBytes(
-        await e.hkdfOutput({ hash: ra.Sha256, info: Uj(RSA + uc.V1), len: 32 }),
+        await e.hkdfOutput({ hash: ra.Sha256, info: text2bytes_(RSA + uc.V1), len: 32 }),
         j + ":" + RSA + uc.V1,
       );
     encryptSelfWithKeysetV1 = async (j) => {
@@ -60827,9 +60827,9 @@ var XSA = "1P_WEB_TAG_ROUTE_HKDF_KEY",
     static fromActiveKeyset = async (j) => {
       let e = j.symKey.jwk;
       if (!e) throw new Error("fromActiveKeyset could not find symmetric key");
-      let t = Uj(XSA),
+      let t = text2bytes_(XSA),
         r = new Uint8Array(0),
-        a = await sc(ra.Sha256, lj(e.k), t, r, 32);
+        a = await HKDF(ra.Sha256, expand(e.k), t, r, 32);
       return new A(a);
     };
     hmacTag = (j) => {
@@ -61020,9 +61020,9 @@ var WSA = "1P_WEB_MANAGED_CREDENTIAL_POLICY_HKDF_KEY",
     static fromActiveKeyset = async (j) => {
       let e = j.symKey.jwk;
       if (!e) throw new Error("fromActiveKeyset could not find symmetric key");
-      let t = Uj(WSA),
+      let t = text2bytes_(WSA),
         r = new Uint8Array(0),
-        a = await sc(ra.Sha256, lj(e.k), t, r, 32),
+        a = await HKDF(ra.Sha256, expand(e.k), t, r, 32),
         n = new xl(WSA);
       return (await n.importRawKey(rr, a), new A(n));
     };
@@ -62678,7 +62678,7 @@ var rY = WE(l_A, async () => {
     }
     static fromJwk = async (j) => {
       await rY();
-      let e = lj(j.x);
+      let e = expand(j.x);
       return A.__crypto_internal.fromBytes(e);
     };
     static __crypto_internal = {
@@ -62709,11 +62709,11 @@ var rY = WE(l_A, async () => {
     }
     static fromJwk = async (j) => {
       await rY();
-      let e = lj(j.x),
-        t = lj(j.d);
+      let e = expand(j.x),
+        t = expand(j.d);
       if (e.length !== 32) throw new Error(`invalid (pub) length: ${e.length}`);
       if (t.length !== 32) throw new Error(`invalid (pri) length: ${t.length}`);
-      return new A(lj(j.d), lj(j.x));
+      return new A(expand(j.d), expand(j.x));
     };
     exportSensitiveJwk = async (j) => ({
       kid: j,
@@ -62755,7 +62755,7 @@ var rY = WE(l_A, async () => {
     ),
     "JwkX25519PriKey",
   );
-var d_A = Uj("1P_VAULT_REPORTING_ITEM_SNAPSHOT_V1"),
+var d_A = text2bytes_("1P_VAULT_REPORTING_ITEM_SNAPSHOT_V1"),
   K4j = Symbol(),
   Gx = class A {
     [K4j] = 0;
@@ -62864,7 +62864,7 @@ var d_A = Uj("1P_VAULT_REPORTING_ITEM_SNAPSHOT_V1"),
   );
 var zi;
 (function (A) {
-  ((A.rawHkdf = sc), (A.rawPbkdf2UsingPbes2Alg = N8), (A.Sha2Mode = ra));
+  ((A.rawHkdf = HKDF), (A.rawPbkdf2UsingPbes2Alg = PBKDF2), (A.Sha2Mode = ra));
 })(zi || (zi = {}));
 var rB;
 (function (A) {
@@ -77952,7 +77952,7 @@ var sD = async (A, j, e, t) =>
         throw new TypeError("Expected arraybuffer data type");
       }
       if (typeof A == "string") {
-        if (j === "text") return Uj(A);
+        if (j === "text") return text2bytes_(A);
         throw new TypeError("Expected text data type");
       }
       if (j === "json") return Et(A);
@@ -78850,7 +78850,7 @@ var W2j = async (A, j) =>
     ).encrypt(AG.codec.base32.toBits(j));
     return AG.codec.base64url.fromBits(t).slice(0, 8);
   },
-  IDA = (A) => ({ type: "public-key", id: lj(A) }),
+  IDA = (A) => ({ type: "public-key", id: expand(A) }),
   tHj = async (A, j, e, t, r) => {
     if (!navigator.credentials || !navigator.credentials.create)
       throw new Error("Browser does not support WebAuthn.");
@@ -78858,10 +78858,10 @@ var W2j = async (A, j) =>
     let a = e.map((l) => IDA(l)),
       n = await navigator.credentials.create({
         publicKey: {
-          challenge: lj(t),
+          challenge: expand(t),
           rp: { id: r, name: "1Password" },
           user: {
-            id: Uj(A.user.uuid),
+            id: text2bytes_(A.user.uuid),
             name: A.user.email,
             displayName: A.user.name,
           },
@@ -78893,7 +78893,7 @@ var W2j = async (A, j) =>
     if (t.length === 0) throw new Error("No key handles provided.");
     let r = await navigator.credentials.get({
       publicKey: {
-        challenge: lj(j),
+        challenge: expand(j),
         rpId: e,
         allowCredentials: t,
         userVerification: "discouraged",
@@ -79029,7 +79029,7 @@ var xD = u`model/rsa_private_key`,
             t = aa.WC_ALG_RSA_OAEP_256;
           } else if (e.enc === aa.JWK_ALG_RSA_OAEP) t = aa.WC_ALG_RSA_OAEP;
           else throw new Error("Unexpected algorithm");
-          let r = lj(e.data);
+          let r = expand(e.data);
           return $A.subtle
             .decrypt(t, this.key, r)
             .then((a) => new Uint8Array(a));
@@ -79151,7 +79151,7 @@ var lHj = async (A) => {
         .then(async () => A.encryptWithKey(e))
         .then(async (o) => vc.decryptWithKey(e, o)),
       r = "I've got a golden ticket!",
-      a = t.then(async (o) => o.encrypt(Uj(r)));
+      a = t.then(async (o) => o.encrypt(text2bytes_(r)));
     return Promise.all([t, a])
       .then(async ([o, i]) => o.decrypt(i))
       .then(async (o) =>
@@ -79195,7 +79195,7 @@ var PDA = "model/ecdsa_public_key",
               "Unexpected signature kid:" + e.kid + " != " + this.uuid,
             );
           if (!this.key) throw new Error("Missing public key");
-          return $A.subtle.verify(t, this.key, lj(e.s), j).then((r) => !!r);
+          return $A.subtle.verify(t, this.key, expand(e.s), j).then((r) => !!r);
         })
         .catch(dHj("verify"));
     import = async (j) =>
@@ -79331,7 +79331,7 @@ var mHj = "model/ecdsa_private_key_pf",
         .then(() => {
           if ((j && (this.jwk = j), !this.jwk))
             throw new Error("Missing JWK key");
-          let e = lj(this.jwk.d),
+          let e = expand(this.jwk.d),
             t = Kp.bn.fromBits(Pa(e));
           return (
             (this.sjclKey = new Kp.ecc.ecdsa.secretKey(Kp.ecc.curves.c256, t)),
@@ -79387,7 +79387,7 @@ var EHj = "model/ecdsa_public_key_pf",
             );
           if (e.alg !== t.jwkAlgorithmIdentifier)
             throw new Error("Unsupported signature algorithm: " + e.alg);
-          let r = Pa(lj(e.s)),
+          let r = Pa(expand(e.s)),
             a = Xu.hash.sha256.hash(Pa(j));
           return this.sjclKey.verify(a, r, !1);
         })
@@ -79397,8 +79397,8 @@ var EHj = "model/ecdsa_public_key_pf",
         .then(() => {
           if ((j && (this.jwk = j), !this.jwk))
             throw new Error("Missing JWK key");
-          let e = lj(this.jwk.x),
-            t = lj(this.jwk.y),
+          let e = expand(this.jwk.x),
+            t = expand(this.jwk.y),
             r = Xu.codec.hex.fromBits(Pa(e)) + Xu.codec.hex.fromBits(Pa(t));
           return (
             (this.sjclKey = new Xu.ecc.ecdsa.publicKey(
@@ -80724,9 +80724,9 @@ var CHj = 128,
   },
   MHj = async (A, j) => {
     let { email: e, secretKey: t, password: r } = zDA(A),
-      a = lj(j.salt),
-      n = Uj(e),
-      o = Uj(j.method),
+      a = expand(j.salt),
+      n = text2bytes_(e),
+      o = text2bytes_(j.method),
       i = await zi.rawHkdf(zi.Sha2Mode.Sha256, a, o, n, 32),
       s = await zi.rawPbkdf2UsingPbes2Alg(j.alg, r, i, j.iterations),
       l = await t.combineWithBytes(s);
@@ -80734,7 +80734,7 @@ var CHj = 128,
   },
   HHj = async (A, j) => {
     let { email: e, secretKey: t, password: r } = zDA(A),
-      a = lj(j.salt),
+      a = expand(j.salt),
       n = await zi.rawPbkdf2UsingPbes2Alg(j.alg, lW(r), a, j.iterations),
       o = await t.combineWithBytes(n),
       i = new oO.hash.sha1();
@@ -81070,7 +81070,7 @@ var WHj = () => {
 })(lO || (lO = {}));
 var kiA = async (A, j) => {
   try {
-    let e = lj(j);
+    let e = expand(j);
     return zi.rawPbkdf2UsingPbes2Alg(
       rB.PBES2_ALG_256,
       A,
@@ -81213,15 +81213,15 @@ var Ju = "ES256",
   },
   oMA = async (A) => {
     let j = $A.correctJwkEcPriKey(A),
-      e = lj(j.d),
+      e = expand(j.d),
       t = Es.bn.fromBits(Pa(e)),
       r = new Es.ecc.ecdsa.secretKey(Es.ecc.curves.c256, t);
     return { type: "sjcl", jwk: j, imported: r };
   },
   iMA = async (A) => {
     let j = $A.correctJwkEcPubKey(A),
-      e = lj(j.x),
-      t = lj(j.y),
+      e = expand(j.x),
+      t = expand(j.y),
       r = vi(e) + vi(t);
     if (r.length !== 128)
       throw new Error("Invalid length for ECDSA point: " + r.length);
@@ -81259,7 +81259,7 @@ var Ju = "ES256",
       y: ij(new Uint8Array(Es.codec.bytes.fromBits(t))),
     };
   },
-  WDA = Uj("I've got a golden ticket!"),
+  WDA = text2bytes_("I've got a golden ticket!"),
   aLj = async (A) => {
     let j = await z0(A.priKey.jwk),
       e = await V0({ alg: Ju, key: j, signingInput: WDA }),
@@ -81386,7 +81386,7 @@ var uO = async (A, j) => {
         ciphertext: a,
         tag: n,
         iv: o,
-      } = await SSA({ enc: e.enc, plaintext: j, additionalData: Uj(t) }),
+      } = await SSA({ enc: e.enc, plaintext: j, additionalData: text2bytes_(t) }),
       i = await hiA(A, r);
     return {
       protected: t,
@@ -81401,16 +81401,16 @@ var uO = async (A, j) => {
     if (e.kid !== A.kid) throw new Error("Encrypted with incorrect key");
     if (e.alg !== A.alg)
       throw new Error("Key algorithm does not match encrypted data");
-    let t = lj(j.encrypted_key),
+    let t = expand(j.encrypted_key),
       r = await GiA(A, t);
     return {
       content: await _SA({
         enc: e.enc,
         cek: r,
-        iv: lj(j.iv),
-        ciphertext: lj(j.ciphertext),
-        additionalData: Uj(j.protected),
-        tag: lj(j.tag),
+        iv: expand(j.iv),
+        ciphertext: expand(j.ciphertext),
+        additionalData: text2bytes_(j.protected),
+        tag: expand(j.tag),
       }),
       header: e,
     };
@@ -82626,8 +82626,8 @@ var Hx = class {
       let [t, r] = await this.item.encryptWithKey(this.key);
       ((this.encOverview = t), (this.encDetails = r));
       let a = yi([
-        Uj(this.sender.uuid),
-        Uj(this.recipient.uuid),
+        text2bytes_(this.sender.uuid),
+        text2bytes_(this.recipient.uuid),
         Et(this.encOverview),
         Et(this.encDetails),
       ]);
@@ -82840,7 +82840,7 @@ var BLj = async (A, j) => {
       t = { alg: Ju, kid: A.kid, typ: "jose+json" },
       r = ij(Et(t)),
       a = ij(j),
-      n = Uj(r + "." + a),
+      n = text2bytes_(r + "." + a),
       o = await V0({ alg: t.alg, key: e, signingInput: n });
     return { protected: r, payload: a, signature: ij(o) };
   },
@@ -82850,8 +82850,8 @@ var BLj = async (A, j) => {
       r = uj(j.protected, t).unwrap();
     if (r.alg !== Ju) throw new Error("Unexpected algorithm");
     if (r.kid !== A.kid) throw new Error("Incorrect signing key");
-    let a = Uj(j.protected + "." + j.payload),
-      n = lj(j.signature);
+    let a = text2bytes_(j.protected + "." + j.payload),
+      n = expand(j.signature);
     return {
       isValid: await dO({ alg: r.alg, key: e, signingInput: a, signature: n }),
       header: r,
@@ -82874,7 +82874,7 @@ var CD = Wu.readonly(
     let t = { alg: Ju, kid: A.kid, typ: "JWT" },
       r = ij(Et(t)),
       a = ij(Et(e.encode(j))),
-      n = Uj(r + "." + a),
+      n = text2bytes_(r + "." + a),
       o = { ...A, key_ops: ["sign"] },
       i = await z0(o),
       s = await V0({ alg: t.alg, key: i, signingInput: n });
@@ -82951,7 +82951,7 @@ var hLj = ({ audience: A, features: j, ...e }) => {
   $iA = async (A) => {
     let j = A.split(".")[2];
     if (!j) throw new Error("corrupted token");
-    let e = await $A.sha256(Uj(j));
+    let e = await $A.sha256(text2bytes_(j));
     return vi(e);
   };
 Te();
@@ -83381,10 +83381,10 @@ var PiA = async () => {
   },
   _Lj = async () => {
     let A = new xl();
-    (await A.generate(rr, void 0), await A.encrypt(Uj("A3-TEST")));
+    (await A.generate(rr, void 0), await A.encrypt(text2bytes_("A3-TEST")));
     let j = A.jwk?.k;
     if (!j) throw new Error("Missing key value");
-    let e = lj(j);
+    let e = expand(j);
     await new xl().importRawKey(rr, e);
   },
   TLj = async () =>
@@ -84891,7 +84891,7 @@ var AM = async (A, j) => {
     if ((await B2A(a)) !== fK(A.integrityHash))
       throw new Error("Integrity hash does not match.");
     return (
-      await r.importRawKey(t, lj(e.k)),
+      await r.importRawKey(t, expand(e.k)),
       r.decryptFile({ data: a, iv: A.nonce })
     );
   },
@@ -84978,13 +84978,13 @@ var Ay = async (A, j) => {
         data: ij(new Uint8Array(j)),
       },
       r = _t(e.kid);
-    return (await r.importRawKey(e.alg, lj(e.k)), r.decrypt(t));
+    return (await r.importRawKey(e.alg, expand(e.k)), r.decrypt(t));
   },
   G6A = async (A) => {
     let j = _t();
     await j.generate(rr);
     let e = await j.encrypt(new Uint8Array(A)),
-      t = lj(e.data);
+      t = expand(e.data);
     if (!e.iv) throw new Error("Missing iv");
     if (!j.jwk) throw new Error("No encryption key.");
     return {
@@ -85736,7 +85736,7 @@ var V3j = "action/Session",
       let a = new A(j, e, t);
       return (
         a.initialize({
-          rawSessionKey: lj(r.sessionKey.k),
+          rawSessionKey: expand(r.sessionKey.k),
           requestId: wn(0, 16777215),
           serverConfig: { notifier: r.notifier },
           sessionUuid: r.sessionUuid,
@@ -86123,7 +86123,7 @@ var V3j = "action/Session",
             await cc.fromHex(j.srpX)
           ).beginAuth(
             lc.fromString(j.params.method).group,
-            lj(j.params.salt),
+            expand(j.params.salt),
             a,
           ),
           o = await HAA(this, n.bigAhex),
@@ -86564,9 +86564,9 @@ var V2A = (A) => {
       },
     }),
   tUj = (A, j) => {
-    let e = Xx.hash.sha256.hash(Pa(Uj(A))),
+    let e = Xx.hash.sha256.hash(Pa(text2bytes_(A))),
       t = j.trim().normalize("NFKD").toLowerCase(),
-      r = Xx.hash.sha256.hash(Pa(Uj(t))),
+      r = Xx.hash.sha256.hash(Pa(text2bytes_(t))),
       a = new Xx.hash.sha256();
     return (
       a.update(e),
@@ -94046,7 +94046,7 @@ var mWj = Si.type(
     }),
   vWj = async (A, j) => {
     (await A.session.initialize({
-      rawSessionKey: lj(j.sessionKey.k),
+      rawSessionKey: expand(j.sessionKey.k),
       requestId: 1,
       serverConfig: { notifier: j.notifier },
       sessionUuid: j.sessionUuid,
@@ -94726,7 +94726,7 @@ var mWj = Si.type(
     try {
       if (
         (await A.session.initialize({
-          rawSessionKey: lj(e.sessionKey.k),
+          rawSessionKey: expand(e.sessionKey.k),
           requestId: e.requestID,
           serverConfig: e.serverConfig,
           sessionUuid: e.sessionKey.kid,
@@ -95384,9 +95384,9 @@ var zLA = "klp4y2ywpkpczwhhutf2fqy5ri",
   VLA = async () =>
     zi.rawHkdf(
       zi.Sha2Mode.Sha256,
-      Uj(MYj),
+      text2bytes_(MYj),
       new Uint8Array(),
-      Uj("brex-oauth-obfuscation"),
+      text2bytes_("brex-oauth-obfuscation"),
       32,
     ),
   HYj = async (A) => {
@@ -95398,7 +95398,7 @@ var zLA = "klp4y2ywpkpczwhhutf2fqy5ri",
   },
   LYj = async (A) => {
     let j = _t(zLA);
-    return (await j.importRawKey(rr, await VLA()), j.encrypt(Uj(A)));
+    return (await j.importRawKey(rr, await VLA()), j.encrypt(text2bytes_(A)));
   };
 var vlA = {};
 sr(vlA, {
@@ -96695,7 +96695,7 @@ var EAe = "action/import/bitwarden",
 var hRA = (A, j, e, t, r) =>
     BAe("parseBitwardenExport", async () => {
       let a,
-        n = uj(Uj(j), jt.pipe(FAe));
+        n = uj(text2bytes_(j), jt.pipe(FAe));
       switch (n.type) {
         case "ok": {
           a = n.value;
@@ -96739,20 +96739,20 @@ var hRA = (A, j, e, t, r) =>
     }),
   a2 = { name: "HMAC", hash: "SHA-256" },
   gAe = async (A, j) => {
-    let e = await ot.importKey("raw", Uj(j), "PBKDF2", !1, ["deriveBits"]),
+    let e = await ot.importKey("raw", text2bytes_(j), "PBKDF2", !1, ["deriveBits"]),
       t = await ot.deriveBits(
         {
           name: "PBKDF2",
           hash: "SHA-256",
-          salt: Uj(A.salt),
+          salt: text2bytes_(A.salt),
           iterations: A.kdfIterations,
         },
         e,
         256,
       ),
       r = await ot.importKey("raw", t, a2, !1, ["sign"]),
-      a = await ERA(r, Uj("enc"), 32),
-      n = await ERA(r, Uj("mac"), 32);
+      a = await ERA(r, text2bytes_("enc"), 32),
+      n = await ERA(r, text2bytes_("mac"), 32);
     return {
       enc: await ot.importKey("raw", a, "AES-CBC", !1, ["decrypt"]),
       mac: await ot.importKey("raw", n, a2, !1, ["verify"]),
@@ -96787,12 +96787,12 @@ var hRA = (A, j, e, t, r) =>
     if (r === void 0) throw new Error(mG.BadData);
     let n = r.split("|");
     if (n[0] === void 0 || n[1] === void 0) throw new Error(mG.BadData);
-    let o = lj(n[0]),
-      i = lj(n[1]);
+    let o = expand(n[0]),
+      i = expand(n[1]);
     switch (a) {
       case g9.AesCbc256WithHmacSha256: {
         if (n[2] === void 0) throw new Error(mG.BadData);
-        let s = lj(n[2]),
+        let s = expand(n[2]),
           l = new Uint8Array(o.byteLength + i.byteLength);
         if (
           (l.set(o, 0),
@@ -100113,7 +100113,7 @@ var R3A = [OB.OneHour, OB.OneDay, OB.SevenDays, OB.FourteenDays, OB.ThirtyDays],
       if (F.length > 0) throw new c2(F);
     }
     if (!j.vault.activeKey) throw new Error("Missing vault key");
-    let p = await j.vault.activeKey.encrypt(Uj(t)),
+    let p = await j.vault.activeKey.encrypt(text2bytes_(t)),
       B = {
         uuid: r,
         token: a,
@@ -100193,7 +100193,7 @@ var R3A = [OB.OneHour, OB.OneDay, OB.SevenDays, OB.FourteenDays, OB.ThirtyDays],
   Rte = async (A) => {
     let j;
     try {
-      j = lj(A);
+      j = expand(A);
     } catch {
       throw new Error("invalid base64");
     }
@@ -100208,7 +100208,7 @@ var R3A = [OB.OneHour, OB.OneDay, OB.SevenDays, OB.FourteenDays, OB.ThirtyDays],
         await zi.rawHkdf(
           zi.Sha2Mode.Sha256,
           A,
-          Uj("share_item_uuid"),
+          text2bytes_("share_item_uuid"),
           new Uint8Array(),
           16,
         ),
@@ -100217,7 +100217,7 @@ var R3A = [OB.OneHour, OB.OneDay, OB.SevenDays, OB.FourteenDays, OB.ThirtyDays],
         await zi.rawHkdf(
           zi.Sha2Mode.Sha256,
           A,
-          Uj("share_item_token"),
+          text2bytes_("share_item_token"),
           new Uint8Array(),
           16,
         ),
@@ -100225,7 +100225,7 @@ var R3A = [OB.OneHour, OB.OneDay, OB.SevenDays, OB.FourteenDays, OB.ThirtyDays],
       t = await zi.rawHkdf(
         zi.Sha2Mode.Sha256,
         A,
-        Uj("share_item_encryption_key"),
+        text2bytes_("share_item_encryption_key"),
         new Uint8Array(),
         32,
       );
@@ -101866,8 +101866,8 @@ var Lne = async (A, j, e, t, r) => A.session.verifyPasskey(j, t, e, r),
       t = {
         publicKey: {
           ...e,
-          challenge: lj(e.challenge),
-          user: { ...e.user, id: lj(e.user.id) },
+          challenge: expand(e.challenge),
+          user: { ...e.user, id: expand(e.user.id) },
         },
       },
       r = await navigator.credentials.create(t);
@@ -102316,7 +102316,7 @@ var uoe = async (A, j, e, t) => {
         encryptedKeyMaterial: ij(Et(r.encKeysetSymKey)),
       }),
       i = await eA.getRecoveryKey(A.session, e.kid).then((s) => {
-        let l = lj(s.enc);
+        let l = expand(s.enc);
         return uj(l, jt.pipe(Sa)).unwrap();
       });
     (await e.checkIntegrity(t, r.encKeysetSymKey, o.integrity, i),
@@ -102438,7 +102438,7 @@ var goe = 6,
         { encMaterial: i, encKeyset: s } = await eA
           .recoveryKeyGetMaterial(this.session)
           .then(async (G) => {
-            let O = lj(G.encryptedKeyMaterial);
+            let O = expand(G.encryptedKeyMaterial);
             return {
               encMaterial: uj(O, jt.pipe(Sa)).unwrap(),
               encKeyset: G.encryptedKeyset,
@@ -104546,8 +104546,8 @@ var JUA = Yi.type(
     let { default: A } = await Promise.resolve().then(() => W(XUA()));
     return A;
   });
-var X_t = Uj("1P_QR_AUTHORIZED_DRIVEN_V1");
-var ZUA = Uj("1P_QR_UNAUTHORIZED_DRIVEN_V1"),
+var X_t = text2bytes_("1P_QR_AUTHORIZED_DRIVEN_V1");
+var ZUA = text2bytes_("1P_QR_UNAUTHORIZED_DRIVEN_V1"),
   $ie = 10,
   wie = 99,
   Q9 = class A {
@@ -117835,7 +117835,7 @@ function NYA(A, j) {
   return a;
 }
 async function eme(A, j) {
-  let e = lj(A),
+  let e = expand(A),
     t = _.getAccountHandlers.filter((a) => a.isUnlocked),
     r;
   for (let a of t) {
